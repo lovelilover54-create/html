@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Particle Constellation</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      background: #060913;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    .ui-panel {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 12px 24px;
+      border-radius: 50px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.15);
+    }
+
+    .btn {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      padding: 8px 16px;
+      border-radius: 25px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      transition: all 0.25s ease;
+    }
+
+    .btn:hover {
+      background: #38bdf8;
+      color: #060913;
+      box-shadow: 0 0 15px #38bdf8;
+    }
+
+    .btn.active {
+      background: #f43f5e;
+      border-color: #f43f5e;
+      color: #fff;
+      box-shadow: 0 0 15px rgba(244, 63, 94, 0.6);
+    }
+
+    .header-info {
+      position: fixed;
+      top: 24px;
+      left: 28px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .header-info h1 {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f43f5e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+    }
+
+    .header-info p {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 600px) {
+      .ui-panel {
+        width: 90%;
+        justify-content: center;
+        padding: 10px 14px;
+        gap: 8px;
+      }
+      .btn {
+        padding: 7px 12px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header-info">
+    <h1>NEON CONSTELLATION</h1>
+    <p>মাউস নাড়াও বা ক্লিক করে এনার্জি ওয়েভ তৈরি করো</p>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="ui-panel">
+    <button class="btn" id="modeBtn">Mode: Attract</button>
+    <button class="btn" id="colorBtn">Theme: Cyber</button>
+    <button class="btn" id="burstBtn">Shockwave</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let width, height;
+    let particles = [];
+    let isRepel = false;
+    let currentTheme = 0;
+
+    const themes = [
+      { name: 'Cyber', colors: ['#38bdf8', '#818cf8', '#c084fc', '#2dd4bf'] },
+      { name: 'Solar', colors: ['#f43f5e', '#fb923c', '#facc15', '#ec4899'] },
+      { name: 'Matrix', colors: ['#22c55e', '#10b981', '#84cc16', '#34d399'] }
+    ];
+
+    const mouse = {
+      x: null,
+      y: null,
+      radius: 160
+    };
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', () => {
+      resize();
+      initParticles();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) {
+        mouse.x = e.touches[0].clientX;
+        mouse.y = e.touches[0].clientY;
+      }
+    });
+
+    window.addEventListener('mouseout', () => {
+      mouse.x = null;
+      mouse.y = null;
+    });
+
+    window.addEventListener('touchend', () => {
+      mouse.x = null;
+      mouse.y = null;
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target.tagName !== 'BUTTON') {
+        createShockwave(e.clientX, e.clientY);
+      }
+    });
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.vx = (Math.random() - 0.5) * 1.6;
+        this.vy = (Math.random() - 0.5) * 1.6;
+        this.size = Math.random() * 2.5 + 1.2;
+        this.assignColor();
+      }
+
+      assignColor() {
+        const palette = themes[currentTheme].colors;
+        this.color = palette[Math.floor(Math.random() * palette.length)];
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Bounce off walls
+        if (this.x < 0 || this.x > width) this.vx *= -1;
+        if (this.y < 0 || this.y > height) this.vy *= -1;
+
+        // Friction to stabilize speed after shockwaves
+        this.vx *= 0.992;
+        this.vy *= 0.992;
+
+        // Keep minimum movement
+        if (Math.abs(this.vx) < 0.3) this.vx += (Math.random() - 0.5) * 0.1;
+        if (Math.abs(this.vy) < 0.3) this.vy += (Math.random() - 0.5) * 0.1;
+
+        // Mouse interaction
+        if (mouse.x !== null && mouse.y !== null) {
+          const dx = mouse.x - this.x;
+          const dy = mouse.y - this.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+
+          if (distance < mouse.radius && distance > 0) {
+            const force = (mouse.radius - distance) / mouse.radius;
+            const directionX = dx / distance;
+            const directionY = dy / distance;
+
+            if (isRepel) {
+              this.vx -= directionX * force * 0.8;
+              this.vy -= directionY * force * 0.8;
+            } else {
+              this.vx += directionX * force * 0.35;
+              this.vy += directionY * force * 0.35;
+            }
+          }
+        }
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.color;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function initParticles() {
+      particles = [];
+      const count = Math.min(Math.floor((width * height) / 9000), 140);
+      for (let i = 0; i < count; i++) {
+        particles.push(new Particle());
+      }
+    }
+
+    function createShockwave(x, y) {
+      particles.forEach(p => {
+        const dx = p.x - x;
+        const dy = p.y - y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 280 && dist > 0) {
+          const force = (280 - dist) / 280;
+          p.vx += (dx / dist) * force * 14;
+          p.vy += (dy / dist) * force * 14;
+        }
+      });
+    }
+
+    function connectParticles() {
+      const maxDist = 135;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < maxDist) {
+            const opacity = (1 - dist / maxDist) * 0.45;
+            ctx.beginPath();
+            ctx.strokeStyle = particles[i].color;
+            ctx.globalAlpha = opacity;
+            ctx.lineWidth = 1;
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+    }
+
+    function animate() {
+      ctx.fillStyle = 'rgba(6, 9, 19, 0.28)';
+      ctx.fillRect(0, 0, width, height);
+
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+      });
+
+      connectParticles();
+      requestAnimationFrame(animate);
+    }
+
+    // UI Controls
+    const modeBtn = document.getElementById('modeBtn');
+    const colorBtn = document.getElementById('colorBtn');
+    const burstBtn = document.getElementById('burstBtn');
+
+    modeBtn.addEventListener('click', () => {
+      isRepel = !isRepel;
+      modeBtn.textContent = isRepel ? 'Mode: Repel' : 'Mode: Attract';
+      modeBtn.classList.toggle('active', isRepel);
+    });
+
+    colorBtn.addEventListener('click', () => {
+      currentTheme = (currentTheme + 1) % themes.length;
+      colorBtn.textContent = `Theme: ${themes[currentTheme].name}`;
+      particles.forEach(p => p.assignColor());
+    });
+
+    burstBtn.addEventListener('click', () => {
+      createShockwave(width / 2, height / 2);
+    });
+
+    resize();
+    initParticles();
+    animate();
+  </script>
+</body>
+</html>
